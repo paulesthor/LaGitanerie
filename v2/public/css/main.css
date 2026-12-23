@@ -699,3 +699,7 @@ a:focus-visible {
    toucher pour la fermer, même à 12 joueurs. Au-delà, elle défile. */
 .modal-sheet { max-height: 85vh; max-height: 85dvh; overflow-y: auto; overscroll-behavior: contain; }
 .modal-sheet > * { flex-shrink: 0; }
+
+/* ── Carte suivante en attente d'une réponse (Menteur) ── */
+.liar-wait { background: var(--orange-light); border: 1px solid var(--orange); border-radius: var(--radius);
+  padding: 12px 14px; font-weight: 700; font-size: .9rem; text-align: center; }

@@ -25,6 +25,7 @@ const VIEW = `
       <div id="timer-wrap" class="timer-bar-wrap hidden">
         <div id="timer-bar" class="timer-bar-fill" style="width:100%"></div>
       </div>
+      <div id="liar-wait" class="liar-wait hidden" role="status"></div>
       <div id="pyramid-card" class="card flex-col gap-12">
         <div class="flex items-center justify-between">
           <h3>🔺 <span data-i18n="pyr.pyramid">Pyramide</span></h3>
@@ -211,6 +212,7 @@ export function mount(root, api) {
   // Un joueur monté avant l'arrivée de la pyramide ne la voyait alors jamais.
   function update_(newGame) {
     game = newGame;
+    pendingAnswers();   // le délai d'une minute part dès que la demande apparaît
     scheduleRender();
     try { runNotifications(newGame); } catch (e) { console.error('[pyramide] notif', e); }
     if (game.hostId === playerId) { try { checkAutoFlip(); } catch (e) { console.error(e); } }
@@ -254,6 +256,7 @@ export function mount(root, api) {
     $('header-code').textContent = game.gameCode || '----';
     if (game.phase === 'memoryReveal') {
       $('timer-wrap').classList.add('hidden');
+      $('liar-wait').classList.add('hidden');
       $('pyramid-card').classList.add('hidden');
       $('action-sips').classList.add('hidden');
       $('action-card').classList.add('hidden');
@@ -274,6 +277,7 @@ export function mount(root, api) {
     safe('mains',      renderPlayersCards);
     safe('panneau',    renderSidebar);
     safe('attente',    renderWaitingInfo);
+    safe('menteur',    renderLiarWait);
     safe('minuteur',   renderTimer);
     safe('historique', renderEventLog);
   }
@@ -543,19 +547,20 @@ export function mount(root, api) {
     _timerTurnStart = game.turnStartedAt;
     const duration  = (game.rules?.timerDuration || 30) * 1000;
     timerWrap.classList.remove('hidden');
-    timerInterval = setInterval(() => {
+    const bar = () => {
       const pct = Math.max(0, (duration - (Date.now() - game.turnStartedAt)) / duration * 100);
       timerBar.style.width = pct + '%';
       timerBar.className   = `timer-bar-fill ${pct < 25 ? 'urgent' : ''}`;
       if (pct === 0) {
+        // Tant que quelqu'un doit répondre, on patiente sans arrêter la
+        // surveillance : le retournement part dès que la voie est libre.
+        if (game.hostId === playerId && pendingAnswers().length) return;
         clearInterval(timerInterval);
         timerInterval = null;
-        // Pas de retournement automatique tant qu'une accusation attend sa
-        // preuve : la carte changerait sous les yeux de l'accusé.
-        const accusation = Object.values(game.players || {}).some(p => p.isAccused);
-        if (game.hostId === playerId && !accusation) flipNextCard();
+        if (game.hostId === playerId) flipNextCard();
       }
-    }, 200);
+    };
+    timerInterval = setInterval(bar, 200);
   }
 
   function renderSidebar() {
@@ -579,7 +584,54 @@ export function mount(root, api) {
     );
   }
 
+  // ── Réponses en attente (« Je bois » / « Menteur », ou preuve à montrer) ──
+  // La carte suivante attend qu'elles soient données, une minute au maximum.
+  // Le délai se compte sur ce téléphone, à partir du moment où la demande est
+  // vue : les horloges des autres téléphones peuvent être décalées.
+  const ANSWER_WAIT = 60000;
+  const pendingSince = {};
+  function pendingAnswers() {
+    const now = Date.now(), alive = new Set(), out = [];
+    for (const [id, p] of Object.entries(game.players || {})) {
+      const keys = Object.keys(p.sipsQueue || {}).map((k) => `${id}:q:${k}`);
+      if (p.isAccused) keys.push(`${id}:a:${p.accusedBy}`);
+      let left = 0;
+      for (const k of keys) {
+        alive.add(k);
+        pendingSince[k] = pendingSince[k] || now;
+        left = Math.max(left, ANSWER_WAIT - (now - pendingSince[k]));
+      }
+      if (left > 0) out.push({ name: p.name, accused: !!p.isAccused, left });
+    }
+    Object.keys(pendingSince).forEach((k) => { if (!alive.has(k)) delete pendingSince[k]; });
+    return out;
+  }
+
+  function liarWaitText(list) {
+    // L'accusation passe avant une simple réponse attendue.
+    const accused = list.filter((a) => a.accused);
+    const who = accused.length ? accused : list;
+    return t(accused.length ? 'pyr.waitLiar' : 'pyr.waitSips', {
+      name: who.map((a) => a.name).join(', '),
+      s: Math.ceil(Math.max(...list.map((a) => a.left)) / 1000),
+    });
+  }
+
+  let _wasWaiting = false;
+  function renderLiarWait() {
+    const el = $('liar-wait');
+    if (!el || game.phase !== 'pyramid') return;
+    const list = pendingAnswers();
+    el.classList.toggle('hidden', !list.length);
+    if (list.length) el.textContent = liarWaitText(list);
+    // Voie libre : on redessine pour rendre son bouton à l'hôte.
+    else if (_wasWaiting) scheduleRender();
+    _wasWaiting = list.length > 0;
+  }
+  const liarTicker = setInterval(renderLiarWait, 500);
+
   function canHostForce() {
+    if (pendingAnswers().length) return false;
     const lastCardId = game.lastRevealedCardId;
     if (!lastCardId) return true;
     if (allPlayersActed(lastCardId)) return true;
@@ -608,12 +660,14 @@ export function mount(root, api) {
   // monde a joué ou que le temps est écoulé. Sinon, taper vite déroulait toute
   // la pyramide sans que personne ait eu le temps de jouer.
   function hostFlip() {
+    const list = pendingAnswers();
+    if (list.length) { showToast(liarWaitText(list), 'info'); return; }
     if (!canHostForce()) { showToast(t('pyr.waitEveryone'), 'info'); return; }
     flipNextCard();
   }
 
   async function flipNextCard() {
-    if (isProcessing) return;
+    if (isProcessing || pendingAnswers().length) return;
     isProcessing = true;
     try {
       const order  = game.pyramidOrder || [];
@@ -1052,6 +1106,7 @@ export function mount(root, api) {
   function unmount() {
     document.removeEventListener('dblclick', _dblHandler);
     clearInterval(timerInterval);
+    clearInterval(liarTicker);
     clearInterval(proofCountdown);
     clearTimeout(proofTimer);
     clearTimeout(sipsBannerTimer);
