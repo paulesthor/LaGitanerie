@@ -1,8 +1,9 @@
 // ── Phases « pyramid » + « memoryReveal » (portées depuis game2.html) ──
 import { db, auth } from '/js/firebase-config.js';
-import { ref, update, remove } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
+import { ref, update, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
 import { showToast, SUIT_SYMBOL, getSipsForCard, clearGameSession, cardFaceInner } from '/js/game/utils.js';
 import { avatarHTML, isPhotoAvatar } from '/js/game/avatar.js';
+import { leaveGame } from '/js/game/session.js';
 
 // Raccourci de traduction (window.t vient de /js/i18n.js, chargé dans le <head>)
 const t = (k, v) => (window.t ? window.t(k, v) : k);
@@ -93,6 +94,7 @@ const VIEW = `
   <div id="modal-menu" class="modal-overlay">
     <div class="modal-sheet flex-col gap-12">
       <div class="modal-handle"></div>
+      <button class="btn btn-secondary" id="btn-menu-close" data-i18n="common.close">Fermer</button>
       <h3>Joueurs</h3>
       <div id="sidebar-players" class="flex-col gap-8"></div>
       <button id="btn-leave" class="btn btn-danger" style="margin-top:8px">
@@ -144,7 +146,7 @@ export function mount(root, api) {
   function scheduleRender() {
     if (_rafPending) return;
     _rafPending = true;
-    requestAnimationFrame(() => { _rafPending = false; renderAll(); });
+    requestAnimationFrame(() => { _rafPending = false; if ($('header-code')) renderAll(); });
   }
 
   function _shuffleImpostor() {
@@ -196,7 +198,8 @@ export function mount(root, api) {
   $('modal-target').addEventListener('click', (e) => {
     if (e.target === e.currentTarget) { e.currentTarget.classList.remove('show'); pendingGiveAction = null; }
   });
-  $('btn-leave').onclick = async () => { await remove(ref(db, `games/${gameId}/players/${playerId}`)); clearGameSession(); window.location.href = '/'; };
+  $('btn-menu-close').onclick = () => $('modal-menu').classList.remove('show');
+  $('btn-leave').onclick = async () => { await leaveGame(gameId, playerId); clearGameSession(); window.location.href = '/'; };
   $('log-toggle').onclick = toggleLog;
 
   // Reçoit chaque snapshot depuis le routeur.
@@ -371,7 +374,7 @@ export function mount(root, api) {
           </div>`;
         if (game.hostId === playerId && isNext && !card.revealed) {
           cardEl.style.cursor = 'pointer';
-          cardEl.onclick = () => flipNextCard();
+          cardEl.onclick = () => hostFlip();
         }
         rowEl.appendChild(cardEl);
       });
@@ -395,7 +398,7 @@ export function mount(root, api) {
     secSips.innerHTML = '';
     secSips.classList.add('hidden');
 
-    if (me.sipsQueue) {
+    if (me.sipsQueue && !me.isAccused) {
       const keys = Object.keys(me.sipsQueue).sort((a,b) => me.sipsQueue[a].timestamp - me.sipsQueue[b].timestamp);
       if (keys.length > 0) {
         const event = me.sipsQueue[keys[0]];
@@ -411,7 +414,10 @@ export function mount(root, api) {
           </div>`;
         secSips.classList.remove('hidden');
       }
-    } else if (me.isAccused) {
+    }
+    // L'accusation passe devant tout le reste : sinon un joueur accusé qui
+    // avait aussi des gorgées en attente ne voyait pas qu'il devait se défendre.
+    if (me.isAccused) {
       const accuser = game.players?.[me.accusedBy]?.name || 'Un joueur';
       secSips.innerHTML = `
         <div class="action-label">${t('pyr.accusedOfLying')}</div>
@@ -442,14 +448,14 @@ export function mount(root, api) {
           <div class="action-btns">
             <button class="action-btn give" onclick="__pyr_handleGive(${sips}, ${isCulSec})">🍺 ${t('game.give')}</button>
             <button class="action-btn pass" onclick="__pyr_handlePass()">✋ ${t('pyr.pass')}</button>
-            ${game.hostId === playerId && canHostForce() ? `<button class="action-btn host-flip" onclick="__pyr_flipNextCard()">⏭ ${t('pyr.flipNextShort')}</button>` : ''}
+            ${game.hostId === playerId && canHostForce() ? `<button class="action-btn host-flip" onclick="__pyr_hostFlip()">⏭ ${t('pyr.flipNextShort')}</button>` : ''}
           </div>`;
         secCard.classList.remove('hidden');
       }
     } else if (game.hostId === playerId && canHostForce()) {
       secCard.innerHTML = `
         <div class="action-prompt text-muted">${t('pyr.everyonePlayed')}</div>
-        <button class="action-btn host-flip" style="grid-column:span 2" onclick="__pyr_flipNextCard()">🔺 ${t('pyr.flipNext')}</button>`;
+        <button class="action-btn host-flip" style="grid-column:span 2" onclick="__pyr_hostFlip()">🔺 ${t('pyr.flipNext')}</button>`;
       secCard.classList.remove('hidden');
     }
   }
@@ -544,7 +550,10 @@ export function mount(root, api) {
       if (pct === 0) {
         clearInterval(timerInterval);
         timerInterval = null;
-        if (game.hostId === playerId && !isProcessing) flipNextCard();
+        // Pas de retournement automatique tant qu'une accusation attend sa
+        // preuve : la carte changerait sous les yeux de l'accusé.
+        const accusation = Object.values(game.players || {}).some(p => p.isAccused);
+        if (game.hostId === playerId && !accusation) flipNextCard();
       }
     }, 200);
   }
@@ -575,17 +584,32 @@ export function mount(root, api) {
     if (!lastCardId) return true;
     if (allPlayersActed(lastCardId)) return true;
     const duration = (game.rules?.timerDuration || 30) * 1000;
-    return game.turnStartedAt && (Date.now() - game.turnStartedAt > duration);
+    return game.turnStartedAt && (Date.now() - game.turnStartedAt >= duration);
   }
 
+  // Une seule attente à la fois, et la condition est revérifiée juste avant de
+  // retourner : auparavant chaque instantané lançait sa propre attente, et
+  // plusieurs d'entre elles retournaient des cartes à la suite.
+  let _autoWaiting = false;
   async function checkAutoFlip() {
     const lastCardId = game.lastRevealedCardId;
-    if (!lastCardId) return;
-    if (!allPlayersActed(lastCardId)) return;
-    for (let i = 0; i < 5; i++) {
-      if (!isProcessing) { await flipNextCard(); return; }
-      await new Promise(r => setTimeout(r, 300));
-    }
+    if (_autoWaiting || !lastCardId || !allPlayersActed(lastCardId)) return;
+    _autoWaiting = true;
+    try {
+      for (let i = 0; i < 10; i++) {
+        if (game.lastRevealedCardId !== lastCardId || !allPlayersActed(lastCardId)) return;
+        if (!isProcessing) { await flipNextCard(); return; }
+        await new Promise(r => setTimeout(r, 300));
+      }
+    } finally { _autoWaiting = false; }
+  }
+
+  // Geste manuel de l'hôte (carte ou bouton) : permis seulement quand tout le
+  // monde a joué ou que le temps est écoulé. Sinon, taper vite déroulait toute
+  // la pyramide sans que personne ait eu le temps de jouer.
+  function hostFlip() {
+    if (!canHostForce()) { showToast(t('pyr.waitEveryone'), 'info'); return; }
+    flipNextCard();
   }
 
   async function flipNextCard() {
@@ -618,6 +642,11 @@ export function mount(root, api) {
     } finally { isProcessing = false; }
   }
 
+  function lastCardValue() {
+    const [r, c] = (game.lastRevealedCardId || '0-0').split('-').map(Number);
+    return game.pyramid?.[r]?.[c]?.value || '?';
+  }
+
   function handleGive(sips, isCulSec) {
     pendingGiveAction = { sips, isCulSec };
     const grid = $('target-grid');
@@ -636,6 +665,7 @@ export function mount(root, api) {
 
   async function assignSips(targetId) {
     if (!pendingGiveAction || isProcessing) return;
+    if (!game.players?.[targetId]) { handleGive(pendingGiveAction.sips, pendingGiveAction.isCulSec); return; }
     const action = pendingGiveAction;
     pendingGiveAction = null;
     isProcessing = true;
@@ -644,7 +674,9 @@ export function mount(root, api) {
     vibrate([80]);
     const now = Date.now();
     const updates = {
-      [`players/${targetId}/sipsQueue/${now}`]: { fromId: playerId, amount: sips, isCulSec, timestamp: now },
+      // La carte concernée voyage avec les gorgées : « Menteur ! » doit juger
+      // celle-là, même si la suivante a été retournée entre-temps.
+      [`players/${targetId}/sipsQueue/${now}`]: { fromId: playerId, amount: sips, isCulSec, timestamp: now, cardValue: lastCardValue() },
       [`players/${playerId}/actedOnCard`]: game.lastRevealedCardId,
       [`players/${playerId}/sipsGiven`]: (game.players[playerId].sipsGiven || 0) + sips,
       [`eventLog/${now}`]: {
@@ -694,16 +726,25 @@ export function mount(root, api) {
     if (isProcessing) return;
     isProcessing = true;
     vibrate([200, 50, 100]);
-    const [lr, lc] = (game.lastRevealedCardId || '0-0').split('-').map(Number);
-    const cardValue = game.pyramid?.[lr]?.[lc]?.value || '?';
+    const cardValue = game.players?.[playerId]?.sipsQueue?.[queueKey]?.cardValue || lastCardValue();
     const penalty   = isCulSec ? 20 : sips * 2;
     try {
+      // L'accusé est parti : plus personne à accuser, on retire juste les gorgées.
+      if (!game.players?.[fromId]) {
+        await update(gameRef, { [`players/${playerId}/sipsQueue/${queueKey}`]: null });
+        return;
+      }
+      // Une accusation à la fois sur un même joueur : la seconde écrasait la
+      // première, qui disparaissait sans réponse.
+      const lock = await runTransaction(ref(db, `games/${gameId}/players/${fromId}/accusedBy`),
+        (cur) => (cur ? undefined : playerId), { applyLocally: false });
+      if (!lock.committed) { showToast(t('pyr.alreadyAccused'), 'info'); return; }
       await update(gameRef, {
         [`players/${fromId}/isAccused`]:         true,
         [`players/${fromId}/accusedBy`]:         playerId,
         [`players/${fromId}/accusedOfCard`]:     cardValue,
         [`players/${fromId}/accusedSips`]:       penalty,
-        [`players/${fromId}/isAccusedOfCulSec`]: isCulSec,
+        [`players/${fromId}/isAccusedOfCulSec`]: !!isCulSec,
         [`players/${playerId}/sipsQueue/${queueKey}`]: null
       });
       showToast('Accusation envoyée !', 'info');
@@ -733,7 +774,8 @@ export function mount(root, api) {
     };
     if (correct) {
       vibrate([50, 50, 50]);
-      updates[`players/${me.accusedBy}/sipsToDrink`] = (game.players[me.accusedBy]?.sipsToDrink || 0) + penalty;
+      // Écrire sur un accusateur parti recréait un joueur fantôme sans nom.
+      if (game.players[me.accusedBy]) updates[`players/${me.accusedBy}/sipsToDrink`] = (game.players[me.accusedBy].sipsToDrink || 0) + penalty;
       updates[`players/${playerId}/bluffSuccess`] = (me.bluffSuccess || 0) + 1;
       const _s = (me.bluffSuccessStreak || 0) + 1;
       updates[`players/${playerId}/bluffSuccessStreak`] = _s;
@@ -879,9 +921,11 @@ export function mount(root, api) {
   }
 
   async function _confirmMem() {
-    const card    = game.players[playerId].cards[_mIdx];
+    const idx     = _mIdx;
+    if (idx === null || _mRes[idx] !== null) return;   // double-tap sur « Révéler »
+    const card    = game.players[playerId].cards[idx];
     const correct = _mVal === card.value;
-    _mRes[_mIdx]  = correct ? 'ok' : 'ko';
+    _mRes[idx]    = correct ? 'ok' : 'ko';
     $('modal-memory').classList.remove('show');
     const now       = Date.now();
     const memReveal = { pid: playerId, name: game.players[playerId].name, card: { value: card.value, suit: card.suit }, correct, timestamp: now };
@@ -890,16 +934,17 @@ export function mount(root, api) {
       if (!correct) {
         await update(ref(db, `games/${gameId}`), {
           [`players/${playerId}/sipsToDrink`]: (game.players[playerId].sipsToDrink || 0) + 3,
+          [`players/${playerId}/mem/${idx}`]: 'ko',
           memoryReveal: memReveal
         });
         showToast('+3 gorgées', 'error');
       } else {
-        await update(ref(db, `games/${gameId}`), { memoryReveal: memReveal });
+        await update(ref(db, `games/${gameId}`), { memoryReveal: memReveal, [`players/${playerId}/mem/${idx}`]: 'ok' });
         showToast('Bonne mémoire !', 'success');
       }
     } catch (e) {
       showToast(t('err.network'), 'error');
-      _mRes[_mIdx] = null;
+      _mRes[idx] = null;
     }
     _renderMemHand();
     const allDone = _mRes.every(r => r !== null);
@@ -952,6 +997,10 @@ export function mount(root, api) {
 
   function renderMemoryUI() {
     _buildMemModal();
+    // Réponses relues depuis la base : un rechargement les effaçait et faisait
+    // rejouer (et repayer) les cartes déjà répondues.
+    const saved = game.players[playerId]?.mem || {};
+    for (let i = 0; i < 4; i++) if (saved[i]) _mRes[i] = saved[i];
     if (game.players[playerId]?.memoryDone) {
       $('mem-hand').innerHTML = `<p class="text-muted text-sm text-center" style="padding:8px">${t('pyr.waitingOthers')}</p>`;
       $('mem-done-wrap').classList.add('hidden');
@@ -998,7 +1047,7 @@ export function mount(root, api) {
   window.__pyr_handlePass    = handlePass;
   window.__pyr_handleDrink   = handleDrink;
   window.__pyr_handleLiar    = handleLiar;
-  window.__pyr_flipNextCard  = flipNextCard;
+  window.__pyr_hostFlip      = hostFlip;
 
   function unmount() {
     document.removeEventListener('dblclick', _dblHandler);
@@ -1010,7 +1059,7 @@ export function mount(root, api) {
     delete window.__pyr_handlePass;
     delete window.__pyr_handleDrink;
     delete window.__pyr_handleLiar;
-    delete window.__pyr_flipNextCard;
+    delete window.__pyr_hostFlip;
   }
 
   return { update: update_, unmount };

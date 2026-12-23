@@ -11,26 +11,7 @@ import { BADGES, TITLES, evaluateGameRewards, rewardName, rewardDesc } from '/js
 const t = (k, v) => (window.t ? window.t(k, v) : k);
 const sipsTxt = (n) => t(n > 1 ? 'game.sipsN' : 'game.sip1', { n });
 
-const END_VIEW = `
-  <div class="screen">
-    <header class="app-header">
-      <div style="width:36px"></div>
-      <div class="header-brand"><i class="fas fa-guitar" style="color:var(--red);margin-right:6px;font-size:.9rem"></i>La <span class="brand-accent">Gitanerie</span></div>
-      <div style="width:36px"></div>
-    </header>
-    <div class="page-content">
-      <div class="card flex-col gap-12">
-        <h3><i class="fas fa-beer" style="color:var(--orange)"></i> <span data-i18n="end.whoDrank">Qui a bu le plus ?</span></h3>
-        <div id="podium-drunk" class="flex-col gap-8"></div>
-      </div>
-      <div class="card flex-col gap-12">
-        <h3><i class="fas fa-trophy" style="color:var(--orange)"></i> <span data-i18n="end.awards">Distinctions</span></h3>
-        <div id="highlights" class="flex-col gap-8"></div>
-      </div>
-      <div class="card flex-col gap-12">
-        <h3><i class="fas fa-chart-bar" style="color:var(--orange)"></i> <span data-i18n="end.gameStats">Stats de la partie</span></h3>
-        <div id="stats" class="stat-card"></div>
-      </div>
+const REWARDS_VIEW = `
       <div id="badges-section" class="hidden flex-col gap-12">
         <div class="section-divider"></div>
         <div class="flex items-center gap-10">
@@ -51,7 +32,29 @@ const END_VIEW = `
         <p class="text-sm text-muted" data-i18n="end.xpGained">XP gagné cette partie</p>
         <div style="font-size:2rem;font-weight:700;color:var(--gold)">+<span id="xp-amount">0</span> XP</div>
         <p id="xp-bonus-note" class="text-sm text-muted hidden" data-i18n="end.xpBonus">dont un petit bonus de participation</p>
+      </div>`;
+
+const END_VIEW = `
+  <div class="screen">
+    <header class="app-header">
+      <div style="width:36px"></div>
+      <div class="header-brand"><i class="fas fa-guitar" style="color:var(--red);margin-right:6px;font-size:.9rem"></i>La <span class="brand-accent">Gitanerie</span></div>
+      <div style="width:36px"></div>
+    </header>
+    <div class="page-content">
+      <div class="card flex-col gap-12">
+        <h3><i class="fas fa-beer" style="color:var(--orange)"></i> <span data-i18n="end.whoDrank">Qui a bu le plus ?</span></h3>
+        <div id="podium-drunk" class="flex-col gap-8"></div>
       </div>
+      <div class="card flex-col gap-12">
+        <h3><i class="fas fa-trophy" style="color:var(--orange)"></i> <span data-i18n="end.awards">Distinctions</span></h3>
+        <div id="highlights" class="flex-col gap-8"></div>
+      </div>
+      <div class="card flex-col gap-12">
+        <h3><i class="fas fa-chart-bar" style="color:var(--orange)"></i> <span data-i18n="end.gameStats">Stats de la partie</span></h3>
+        <div id="stats" class="stat-card"></div>
+      </div>
+      ${REWARDS_VIEW}
       <div class="flex-col gap-12 mt-auto">
         <button id="btn-replay" class="btn btn-primary"><i class="fas fa-redo"></i> <span data-i18n="end.replay">Rejouer</span></button>
         <button id="btn-home" class="btn btn-secondary"><i class="fas fa-flag-checkered"></i> <span data-i18n="end.finish">Fin de partie</span></button>
@@ -74,6 +77,7 @@ const END_VIEW_ORAL = `
         <div id="oral-end-players" class="flex-col gap-8" style="margin-top:6px"></div>
         <div id="oral-end-note" class="text-sm text-muted hidden"><i class="fas fa-check-circle" style="color:var(--green)"></i> <span data-i18n="end.counted">Partie ajoutée à ton compteur</span></div>
       </div>
+      ${REWARDS_VIEW}
       <div class="flex-col gap-12 mt-auto">
         <button id="btn-replay" class="btn btn-primary"><i class="fas fa-redo"></i> <span data-i18n="end.newGame">Nouvelle partie</span></button>
         <button id="btn-home" class="btn btn-secondary"><i class="fas fa-flag-checkered"></i> <span data-i18n="game.menu">Menu</span></button>
@@ -115,9 +119,67 @@ export function mount(root, api) {
     } catch (e) { /* déjà supprimé, OK */ }
   }
 
+  // L'enregistrement de l'XP doit finir avant de quitter la page, sinon un tap
+  // rapide sur « Rejouer » l'annule. 5 s au maximum pour ne jamais coincer.
+  let _saving = Promise.resolve();
   function bindButtons() {
-    $('btn-replay').onclick = async () => { await cleanupGame(); window.location.href = '/lobbypyramide.html'; };
-    $('btn-home').onclick   = async () => { await cleanupGame(); window.location.href = '/'; };
+    const go = async (url) => {
+      await Promise.race([_saving, new Promise((r) => setTimeout(r, 5000))]);
+      await cleanupGame();
+      window.location.href = url;
+    };
+    $('btn-replay').onclick = () => go('/lobbypyramide.html');
+    $('btn-home').onclick   = () => go('/');
+  }
+
+  // Badges, titres et compteur d'XP : communs aux deux modes.
+  function showRewards(newBadges, newTitles, totalXp, bonusXp) {
+    if (newBadges.length > 0) {
+      const section = $('badges-section');
+      const list    = $('badges-list');
+      section.classList.remove('hidden');
+      if (newBadges.length > 1) root.querySelector('#badges-section h3').textContent = t('end.nBadges', { n: newBadges.length });
+      newBadges.forEach((id, idx) => {
+        const def = BADGES[id]; if (!def) return;
+        const card = document.createElement('div');
+        card.className = 'badge-unlock-card';
+        card.style.animationDelay = `${0.1 + idx * 0.18}s`;
+        card.innerHTML = `
+          <div class="badge-hex-lg" style="background:${def.bg};box-shadow:0 6px 24px ${def.glow}">
+            <i class="${def.icon}" style="color:${def.textColor};font-size:2rem"></i>
+          </div>
+          <div class="text-center flex-col gap-4">
+            <span class="font-bold" style="font-size:1rem">${rewardName(def)}</span>
+            <span class="text-sm text-muted">${rewardDesc(def)}</span>
+          </div>`;
+        list.appendChild(card);
+      });
+    }
+    if (newTitles.length > 0) {
+      const section = $('titles-section');
+      const list    = $('titles-list');
+      section.classList.remove('hidden');
+      if (newTitles.length > 1) $('titles-heading').textContent = t('end.nTitles', { n: newTitles.length });
+      newTitles.forEach((id, idx) => {
+        const def = TITLES[id]; if (!def) return;
+        const el = document.createElement('div');
+        el.className = 'stat-highlight';
+        el.style.animation = `slide-up-fade 0.35s ease-out ${0.2 + idx * 0.12}s both`;
+        el.innerHTML = `
+          <div class="stat-highlight-icon"><i class="fas fa-award" style="color:var(--gold)"></i></div>
+          <div class="flex-col gap-4" style="flex:1">
+            <span class="font-bold">${rewardName(def)}</span>
+            <span class="text-sm text-muted">${rewardDesc(def)}</span>
+          </div>`;
+        list.appendChild(el);
+      });
+    }
+    if (newBadges.length || newTitles.length) {
+      setTimeout(() => fire({ particleCount: 55, spread: 60, origin: { y: 0.45 }, colors: ['#f39c12','#f5a520','#fff','#9b59b6'] }), 400);
+    }
+    $('xp-section').classList.remove('hidden');
+    if (bonusXp > 0) $('xp-bonus-note').classList.remove('hidden');
+    setTimeout(() => animCounter($('xp-amount'), totalXp), 1500);
   }
 
   // ── Fin « Mode Soirée » : pas de stats/titres, juste le compteur de parties ──
@@ -134,23 +196,38 @@ export function mount(root, api) {
     });
 
     let _done = false;
+    let release;
+    _saving = new Promise((r) => { release = r; });
     _unsubAuth = onAuthStateChanged(auth, async (user) => {
-      if (!user || user.isAnonymous || _done) return;
+      if (!user || user.isAnonymous) return release();
+      if (_done) return;
       _done = true;
-      const firestore = await getFirestore();
-      let userData = {};
       try {
+        const firestore = await getFirestore();
         const dsnap = await getDoc(doc(firestore, 'users', user.uid));
-        if (dsnap.exists()) userData = dsnap.data();
-      } catch (e) {}
-      if (userData.lastRewardedGame === gameId) return;  // idempotent
-      try {
-        await setDoc(doc(firestore, 'users', user.uid), {
-          totalGames: increment(1),
-          lastRewardedGame: gameId,
-        }, { merge: true });
+        const userData = dsnap.exists() ? dsnap.data() : {};
+        if (userData.lastRewardedGame === gameId) return;  // déjà compté
+        // Pas de gorgées suivies à l'oral : XP fixe de participation.
+        const baseXp = 10;
+        const prevBadges = userData.badges || [];
+        const prevTitles = userData.titles || [];
+        const { newBadges, newTitles, bonusXp } = evaluateGameRewards(
+          { badges: prevBadges, titles: prevTitles },
+          { totalGames: (userData.totalGames || 0) + 1,
+            level: Math.floor(((userData.xp || 0) + baseXp) / 100),
+            numPlayers: players.length });
+        const totalXp = baseXp + bonusXp;
+        const data = { xp: increment(totalXp), totalGames: increment(1), lastRewardedGame: gameId };
+        if (newBadges.length) data.badges = [...new Set([...prevBadges, ...newBadges])];
+        if (newTitles.length) {
+          data.titles = [...new Set([...prevTitles, ...newTitles])];
+          if (!userData.activeTitle) data.activeTitle = newTitles[0];
+        }
+        await setDoc(doc(firestore, 'users', user.uid), data, { merge: true });
+        showRewards(newBadges, newTitles, totalXp, bonusXp);
         $('oral-end-note').classList.remove('hidden');
-      } catch (e) {}
+      } catch (e) { console.error(e); }
+      finally { release(); }
     });
 
     clearGameSession();
@@ -225,8 +302,10 @@ export function mount(root, api) {
 
     // --- XP + récompenses si connecté ---
     let _rewardsProcessed = false;
+    let release;
+    _saving = new Promise((r) => { release = r; });
     _unsubAuth = onAuthStateChanged(auth, async (user) => {
-      if (!user || user.isAnonymous) return;
+      if (!user || user.isAnonymous) return release();
       if (_rewardsProcessed) return;
       _rewardsProcessed = true;
 
@@ -242,7 +321,7 @@ export function mount(root, api) {
         if (dsnap.exists()) userData = dsnap.data();
       } catch(e) {}
 
-      if (userData.lastRewardedGame === gameId) return;
+      if (userData.lastRewardedGame === gameId) return release();
 
       const prevBadges = userData.badges || [];
       const prevTitles = userData.titles || [];
@@ -280,56 +359,7 @@ export function mount(root, api) {
       const { newBadges, newTitles, bonusXp } = evaluateGameRewards({ badges: prevBadges, titles: prevTitles }, ctx);
       const totalXp = baseXp + bonusXp;
 
-      if (newBadges.length > 0) {
-        const section = $('badges-section');
-        const list    = $('badges-list');
-        section.classList.remove('hidden');
-        if (newBadges.length > 1) root.querySelector('#badges-section h3').textContent = t('end.nBadges', { n: newBadges.length });
-        newBadges.forEach((id, idx) => {
-          const def = BADGES[id]; if (!def) return;
-          const card = document.createElement('div');
-          card.className = 'badge-unlock-card';
-          card.style.animationDelay = `${0.1 + idx * 0.18}s`;
-          card.innerHTML = `
-            <div class="badge-hex-lg" style="background:${def.bg};box-shadow:0 6px 24px ${def.glow}">
-              <i class="${def.icon}" style="color:${def.textColor};font-size:2rem"></i>
-            </div>
-            <div class="text-center flex-col gap-4">
-              <span class="font-bold" style="font-size:1rem">${rewardName(def)}</span>
-              <span class="text-sm text-muted">${rewardDesc(def)}</span>
-            </div>`;
-          list.appendChild(card);
-        });
-      }
-
-      if (newTitles.length > 0) {
-        const section = $('titles-section');
-        const list    = $('titles-list');
-        section.classList.remove('hidden');
-        if (newTitles.length > 1) $('titles-heading').textContent = t('end.nTitles', { n: newTitles.length });
-        newTitles.forEach((id, idx) => {
-          const def = TITLES[id]; if (!def) return;
-          const el = document.createElement('div');
-          el.className = 'stat-highlight';
-          el.style.animation = `slide-up-fade 0.35s ease-out ${0.2 + idx * 0.12}s both`;
-          el.innerHTML = `
-            <div class="stat-highlight-icon"><i class="fas fa-award" style="color:var(--gold)"></i></div>
-            <div class="flex-col gap-4" style="flex:1">
-              <span class="font-bold">${rewardName(def)}</span>
-              <span class="text-sm text-muted">${rewardDesc(def)}</span>
-            </div>`;
-          list.appendChild(el);
-        });
-      }
-
-      if (newBadges.length || newTitles.length) {
-        setTimeout(() => fire({ particleCount: 55, spread: 60, origin: { y: 0.45 }, colors: ['#f39c12','#f5a520','#fff','#9b59b6'] }), 400);
-      }
-
-      const xpSec = $('xp-section');
-      xpSec.classList.remove('hidden');
-      if (bonusXp > 0) $('xp-bonus-note').classList.remove('hidden');
-      setTimeout(() => animCounter($('xp-amount'), totalXp), 1500);
+      showRewards(newBadges, newTitles, totalXp, bonusXp);
 
       const updateData = {
         xp:             increment(totalXp),
@@ -349,6 +379,7 @@ export function mount(root, api) {
       }
       try { await setDoc(doc(firestore, 'users', user.uid), updateData, { merge: true }); }
       catch(e) { console.error(e); }
+      finally { release(); }
     });
 
     clearGameSession();

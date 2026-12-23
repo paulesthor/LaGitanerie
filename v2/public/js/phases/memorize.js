@@ -63,6 +63,14 @@ export function mount(root, api) {
     game = newGame;
     renderCards();
     renderPlayersReady();
+    // Après un rechargement, le bouton doit se souvenir qu'on est déjà prêt.
+    if (!isReady && game.players?.[playerId]?.memorizeReady) {
+      isReady = true;
+      const b = $('btn-ready');
+      b.disabled = true;
+      b.className = 'btn btn-secondary';
+      b.innerHTML = `<i class="fas fa-check"></i> ${t('wait.ready')}`;
+    }
     startTimer();
     checkAllReady();
   }

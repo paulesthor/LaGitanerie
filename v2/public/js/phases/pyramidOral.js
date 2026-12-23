@@ -8,6 +8,7 @@
 // ligne (transport en mémoire, voir soiree.html) sans une ligne de différence.
 import { showToast, SUIT_SYMBOL, getSipsForCard } from '/js/game/utils.js';
 import { isPhotoAvatar } from '/js/game/avatar.js';
+import { howtoHTML } from '/js/game/howto.js';
 
 // Raccourci de traduction (window.t vient de /js/i18n.js, chargé dans le <head>)
 const t = (k, v) => (window.t ? window.t(k, v) : k);
@@ -18,6 +19,11 @@ const REVEAL_MS = 2500;  // durée d'affichage (carte montrée + notif) puis re-
 const VIEW = `
   <div class="oral-screen">
     <button class="oral-leave" id="btn-leave" data-i18n-title="oral.quit" data-i18n-aria="oral.quit" aria-label="Quitter"><i class="fas fa-door-open"></i></button>
+    <button class="oral-help" id="btn-help" data-i18n-title="how.title" data-i18n-aria="how.title" aria-label="Comment ça se joue">?</button>
+    <div id="oral-how" class="oral-how hidden"><div class="card flex-col gap-12">
+      <h3 data-i18n="how.title">Comment ça se joue</h3><div id="oral-how-body"></div>
+      <button class="btn btn-primary" id="btn-how-close" data-i18n="common.close">Fermer</button>
+    </div></div>
     <div class="oral-code"><span data-i18n="game.game">Partie</span> <span id="oral-code-val" style="color:var(--gold)">----</span></div>
 
     <div class="oral-stage">
@@ -77,6 +83,11 @@ export function mount(root, api) {
   };
 
   $('btn-flip').onclick = flipNext;
+  $('oral-how-body').innerHTML = howtoHTML('oral');
+  $('btn-help').onclick = () => $('oral-how').classList.remove('hidden');
+  $('oral-how').onclick = (e) => {
+    if (e.target === e.currentTarget || e.target.closest('#btn-how-close')) $('oral-how').classList.add('hidden');
+  };
 
   function update_(newGame) {
     game = newGame;

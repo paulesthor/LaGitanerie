@@ -2,9 +2,10 @@
 // Contrôleur SPA : mount(root, api) construit la vue dans `root`, update(game)
 // la rafraîchit à chaque snapshot fourni par le routeur de play.html.
 import { db } from '/js/firebase-config.js';
-import { ref, update, remove } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
+import { ref, update } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
 import { showToast, SUIT_SYMBOL, checkPrediction, clearGameSession, cardFaceInner } from '/js/game/utils.js';
 import { avatarHTML, isPhotoAvatar } from '/js/game/avatar.js';
+import { leaveGame } from '/js/game/session.js';
 
 // Raccourci de traduction (window.t vient de /js/i18n.js, chargé dans le <head>)
 const t = (k, v) => (window.t ? window.t(k, v) : k);
@@ -71,6 +72,7 @@ const VIEW = `
   <div id="modal-menu" class="modal-overlay">
     <div class="modal-sheet flex-col gap-12">
       <div class="modal-handle"></div>
+      <button class="btn btn-secondary" id="btn-menu-close" data-i18n="common.close">Fermer</button>
       <h3 data-i18n="game.menu">Menu</h3>
       <div id="sidebar-players" class="flex-col gap-8"></div>
       <button id="btn-leave" class="btn btn-danger" style="margin-top:8px">
@@ -100,7 +102,7 @@ export function mount(root, api) {
   function scheduleRender() {
     if (_rafPending) return;
     _rafPending = true;
-    requestAnimationFrame(() => { _rafPending = false; renderUI(); });
+    requestAnimationFrame(() => { _rafPending = false; if ($('header-code')) renderUI(); });   // l'écran a pu changer entre-temps
   }
 
   // Une seule fenêtre du bas à la fois : deux .modal-overlay partagent le même
@@ -116,8 +118,9 @@ export function mount(root, api) {
   $('modal-menu').addEventListener('click', (e) => {
     if (e.target === e.currentTarget) e.currentTarget.classList.remove('show');
   });
+  $('btn-menu-close').onclick = () => $('modal-menu').classList.remove('show');
   $('btn-leave').onclick = async () => {
-    await remove(ref(db, `games/${gameId}/players/${playerId}`));
+    await leaveGame(gameId, playerId);
     clearGameSession();
     window.location.href = '/';
   };
@@ -371,6 +374,10 @@ export function mount(root, api) {
     await update(ref(db, `games/${gameId}`), revealUpdates);
     setTimeout(async () => {
       isAnimating = false;
+      // Aucun nouvel instantané n'arrive forcément ensuite : sans ce rendu, la
+      // zone d'action restait vide et le rappel « gorgées à donner »
+      // n'apparaissait jamais après une fenêtre fermée à côté.
+      scheduleRender();
       if (correct) {
         if (!isOral()) showToast(t('game.goodGive', { n: sips }), 'success');
         showTargetModal(sips);
@@ -400,6 +407,7 @@ export function mount(root, api) {
 
   async function assignSips(targetId, sips) {
     $('modal-target').classList.remove('show');
+    if (!game.players?.[targetId]) return showTargetModal(sips);   // parti entre-temps
     vibrate([80]);
     const current = game.players[targetId].sipsToDrink || 0;
     const now = Date.now();

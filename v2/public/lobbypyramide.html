@@ -461,6 +461,9 @@
     // ══════════ Arrivée par lien d'invitation : ?join=CODE ══════════
     const _joinParam = (new URLSearchParams(location.search).get('join') || '').trim().toUpperCase();
     let _autoJoined = false;
+    // Remplie plus bas seulement en cas de lien d'invitation. Déclarée ici car
+    // le rappel d'authentification l'appelle dans tous les cas.
+    let attemptAutoJoin = () => {};
 
     // Un pseudo par défaut est TOUJOURS proposé : sans lui, un nouveau joueur
     // (champ vide) restait bloqué sur le formulaire alors que l'habitué entrait
@@ -528,12 +531,12 @@
       inviteName.addEventListener('keydown', (e) => { if (e.key === 'Enter') doJoin(); });
 
       // Entrée automatique pour qui a déjà un pseudo : un tap sur le lien suffit.
-      function attemptAutoJoin() {
+      attemptAutoJoin = function () {
         if (_autoJoined || !knownName()) return;
         _autoJoined = true;
         nameInput.value = knownName();
         joinGameByCode(_joinParam, document.getElementById('invite-join'));
-      }
+      };
       authReady.then(() => setTimeout(attemptAutoJoin, 200));
     }
   </script>

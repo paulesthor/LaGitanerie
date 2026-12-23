@@ -1,0 +1,10 @@
+{
+  "name": "gitanerie-tests",
+  "private": true,
+  "scripts": {
+    "emulators": "firebase emulators:start --project la-gitanerie --config firebase.emulators.json",
+    "scenarios": "node suite.js",
+    "partie": "node full.js classic && node full.js oral"
+  },
+  "devDependencies": { "firebase": "10.12.0", "firebase-tools": "^13", "playwright": "^1" }
+}

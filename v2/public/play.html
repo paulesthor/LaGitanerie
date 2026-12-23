@@ -275,7 +275,9 @@
   <script type="module">
     import { db, auth } from '/js/firebase-config.js';
     import { ref, onValue, update, onDisconnect } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
-    import { requireSession, showToast, clearGameSession } from '/js/game/utils.js';
+    import { requireSession, showToast, clearGameSession, setGameSession } from '/js/game/utils.js';
+    import { leaveGame, forgetPresence } from '/js/game/session.js';
+    import { createStallGuard } from '/js/game/stall.js';
 
     const session = requireSession('/lobbypyramide.html');
     if (!session) throw new Error('No session');
@@ -296,8 +298,7 @@
         await update(ref(db, `games/${gameId}/oralReveals/${playerId}`), payload);
       },
       async leave() {
-        const { remove } = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js');
-        try { await remove(ref(db, `games/${gameId}/players/${playerId}`)); } catch (e) {}
+        try { await leaveGame(gameId, playerId); } catch (e) {}
         clearGameSession();
         window.location.href = '/';
       },
@@ -334,6 +335,7 @@
       return PHASE_SRC[p] ? p : 'waiting';
     }
 
+    const watchStall = createStallGuard({ gameId, playerId });
     let current = null;        // { name, ctrl }
     let _mountSeq = 0;
     let _latestGame = null;
@@ -377,18 +379,31 @@
       const game = snap.val();
       if (!game) {
         // Partie supprimée : l'écran de fin gère sa propre navigation ; sinon retour lobby.
-        if (current && current.name === 'end') return;
+        // (y compris s'il est encore en cours de chargement, sinon son XP est perdue)
+        if ((current && current.name === 'end') || _latestGame?.phase === 'end') return;
         clearGameSession();
         window.location.href = '/lobbypyramide.html';
         return;
       }
-      if (!game.players?.[playerId]) {
+      // Un « joueur » sans nom n'est qu'une trace de présence d'un parti : ignoré.
+      game.players = Object.fromEntries(Object.entries(game.players || {}).filter(([, p]) => p?.name));
+      if (!game.players[playerId]) {
         clearGameSession();
-        window.location.href = '/';
+        forgetPresence(gameId, playerId).finally(() => { window.location.href = '/'; });
         return;
       }
+      // L'hôte peut changer en cours de partie (départ ou relais) : les écrans
+      // qui dépendent de ce rôle sont remontés avec la nouvelle valeur.
+      const hostNow = game.hostId === playerId;
+      if (hostNow !== api.isHost) {
+        api.isHost = hostNow;
+        setGameSession({ gameId, playerId, isHost: hostNow });
+        if (current) { try { current.ctrl.unmount?.(); } catch (e) {} current = null; }
+        _mountSeq++;
+      }
+      watchStall(game);
       // Abandon en salle d'attente
-      if (game.status === 'abandoned' && !isHost && (!game.phase || game.phase === 'waiting')) {
+      if (game.status === 'abandoned' && !api.isHost && (!game.phase || game.phase === 'waiting')) {
         clearGameSession();
         showToast("L'hôte a quitté la partie", 'error');
         setTimeout(() => { window.location.href = '/lobbypyramide.html'; }, 1500);

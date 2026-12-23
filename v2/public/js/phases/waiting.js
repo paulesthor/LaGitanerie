@@ -6,6 +6,8 @@ import {
   defaultPyramidRows, maxPyramidRows, MAX_PLAYERS, clearGameSession
 } from '/js/game/utils.js';
 import { avatarHTML } from '/js/game/avatar.js';
+import { leaveGame } from '/js/game/session.js';
+import { howtoHTML } from '/js/game/howto.js';
 
 // Raccourci de traduction : window.t est défini par /js/i18n.js, chargé dans
 // le <head> de play.html avant ce module.
@@ -34,6 +36,10 @@ const VIEW = `
         </div>
         <div id="players-list" class="players-list"><div class="text-muted text-sm text-center" data-i18n="wait.waiting">En attente...</div></div>
       </div>
+      <details id="how-card" class="card" open>
+        <summary style="font-weight:700;cursor:pointer"><i class="fas fa-circle-question" style="color:var(--gold)"></i> <span data-i18n="how.title">Comment ça se joue</span></summary>
+        <div id="how-body" style="margin-top:12px"></div>
+      </details>
       <div id="rules-section" class="hidden">
         <div class="rules-accordion" id="rules-accordion">
           <div class="rules-header" id="rules-toggle"><h3>⚙️ <span data-i18n="rules.title">Règles de la partie</span></h3><i class="fas fa-chevron-down chevron"></i></div>
@@ -185,7 +191,7 @@ export function mount(root, api) {
           await remove(gameRef);
         }, 3000);
       } else {
-        await remove(playerRef);
+        await leaveGame(gameId, playerId);
       }
       clearGameSession();
       window.location.href = '/lobbypyramide.html';
@@ -235,6 +241,7 @@ export function mount(root, api) {
     const entries = Object.entries(players);
     $('game-code').textContent = game.gameCode || '----';
     publishActiveGame(game);
+    if (!$('how-body').innerHTML) $('how-body').innerHTML = howtoHTML(game.mode);
 
     // Affiche les bonnes règles selon le mode (une seule fois)
     if (!_modeApplied && isHost) {
@@ -322,7 +329,7 @@ export function mount(root, api) {
     const snap    = await get(gameRef);
     const game    = snap.val();
     const players = game.players || {};
-    const ids     = Object.keys(players);
+    const ids     = Object.keys(players).filter(id => players[id]?.name);
     if (ids.length < 2) return showError(t('wait.need2'));
     if (ids.length > MAX_PLAYERS) return showError(t('wait.tooMany', { n: MAX_PLAYERS }));
     const nonHostIds = ids.filter(id => id !== playerId);

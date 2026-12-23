@@ -1,4 +1,4 @@
-const CACHE = 'gitanerie-v139';
+const CACHE = 'gitanerie-v140';
 
 // Assets à pré-cacher à l'installation
 const PRECACHE = [
@@ -26,6 +26,9 @@ const PRECACHE = [
   '/offline.html',
   '/js/game/offline.js',
   '/js/net.js',
+  '/js/game/howto.js',
+  '/js/game/session.js',
+  '/js/game/stall.js',
   '/css/oral.css',
   '/css/main.css',
   '/js/firebase-config.js',

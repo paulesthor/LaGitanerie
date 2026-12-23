@@ -685,3 +685,17 @@ a:focus-visible {
   outline: 2px solid var(--orange);
   outline-offset: 2px;
 }
+
+/* ── Barre « la partie est bloquée » (js/game/stall.js) ── */
+#stall-bar { position: fixed; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 10px);
+  z-index: 900; display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  background: var(--bg-raised); border: 1px solid var(--orange); border-radius: var(--radius);
+  box-shadow: var(--shadow); font-size: .85rem; font-weight: 600; }
+#stall-bar[hidden] { display: none; }
+#stall-bar span { flex: 1; }
+#stall-bar .btn { width: auto; flex-shrink: 0; }
+
+/* Une fenêtre du bas ne couvre jamais tout l'écran : il doit rester du fond à
+   toucher pour la fermer, même à 12 joueurs. Au-delà, elle défile. */
+.modal-sheet { max-height: 85vh; max-height: 85dvh; overflow-y: auto; overscroll-behavior: contain; }
+.modal-sheet > * { flex-shrink: 0; }
