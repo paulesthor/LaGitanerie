@@ -68,7 +68,7 @@
         <button class="btn btn-primary" id="btn-create" style="padding:18px">
           <i class="fas fa-crown"></i> <span data-i18n="off.create">Créer la partie</span>
         </button>
-        <button class="btn" id="btn-join" style="padding:18px">
+        <button class="btn btn-secondary" id="btn-join" style="padding:18px">
           <i class="fas fa-right-to-bracket"></i> <span data-i18n="off.join">Rejoindre</span>
         </button>
       </div>
@@ -231,7 +231,7 @@
           <button class="btn btn-primary" id="btn-again" style="padding:16px 28px">
             <i class="fas fa-rotate-right"></i> ${t('off.replay')}
           </button>
-          <button class="btn" id="btn-home" style="padding:14px 26px">${t('off.home')}</button>
+          <button class="btn btn-secondary" id="btn-home" style="padding:14px 26px">${t('off.home')}</button>
         </div>`;
       $('btn-home').onclick  = () => { window.location.href = '/'; };
       // Rejouer : nouveau code, même tablée. L'hôte le redit à voix haute.

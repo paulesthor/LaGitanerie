@@ -36,7 +36,7 @@ const VIEW = `
         </div>
         <div id="players-list" class="players-list"><div class="text-muted text-sm text-center" data-i18n="wait.waiting">En attente...</div></div>
       </div>
-      <details id="how-card" class="card" open>
+      <details id="how-card" class="card">
         <summary style="font-weight:700;cursor:pointer"><i class="fas fa-circle-question" style="color:var(--gold)"></i> <span data-i18n="how.title">Comment ça se joue</span></summary>
         <div id="how-body" style="margin-top:12px"></div>
       </details>

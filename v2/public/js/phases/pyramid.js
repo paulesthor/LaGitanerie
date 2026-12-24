@@ -36,8 +36,10 @@ const VIEW = `
         </div>
         <div id="pyramid-area" class="pyramid-area"></div>
       </div>
-      <div id="action-sips" class="action-section sips-response hidden"></div>
-      <div id="action-card" class="action-section card-action hidden"></div>
+      <div id="action-dock" class="action-dock hidden">
+        <div id="action-sips" class="action-section sips-response hidden"></div>
+        <div id="action-card" class="action-section card-action hidden"></div>
+      </div>
       <div id="players-cards" class="flex-col gap-16"></div>
       <div id="history-card" class="card flex-col gap-10">
         <div class="flex items-center justify-between" id="log-toggle" style="cursor:pointer;user-select:none">
@@ -263,6 +265,7 @@ export function mount(root, api) {
       $('players-cards').classList.add('hidden');
       $('history-card').classList.add('hidden');
       $('memory-section').classList.remove('hidden');
+      syncDock();
       renderMemoryUI();
       if (game.hostId === playerId) checkAllMemDone();
       return;
@@ -278,6 +281,8 @@ export function mount(root, api) {
     safe('panneau',    renderSidebar);
     safe('attente',    renderWaitingInfo);
     safe('menteur',    renderLiarWait);
+    safe('barre',      syncDock);
+    safe('cadrage',    showActiveCard);
     safe('minuteur',   renderTimer);
     safe('historique', renderEventLog);
   }
@@ -332,7 +337,10 @@ export function mount(root, api) {
     const availW = Math.min(window.innerWidth, 480) - 32;
     const gap    = 6;
     const maxW   = Math.max(28, Math.floor((availW - gap * (numRows - 1)) / numRows));
-    const w      = Math.min(56, maxW);
+    // La pyramide tient aussi en hauteur, au-dessus de la barre de boutons
+    // (en-tête, titre, légendes et barre ≈ 380 px).
+    const maxH   = Math.max(46, Math.floor((window.innerHeight - 380) / numRows));
+    const w      = Math.min(56, maxW, Math.floor(maxH * 56 / 78));
     const h      = Math.round(w * 78 / 56);
     const r      = document.documentElement;
     r.style.setProperty('--py-w',   w + 'px');
@@ -368,7 +376,7 @@ export function mount(root, api) {
         const card = rawCard || {};
         const isNext  = nextPos && nextPos.row === rowIndex && nextPos.col === colIndex;
         const cardEl  = document.createElement('div');
-        cardEl.className = `py-card ${card.revealed ? 'revealed' : ''} ${isCulSec ? 'culSec' : ''} ${isNext ? 'next-card' : ''}`;
+        cardEl.className = `py-card ${card.revealed ? 'revealed' : ''} ${isCulSec ? 'culSec' : ''} ${isNext ? 'next-card' : ''} ${game.lastRevealedCardId === `${rowIndex}-${colIndex}` ? 'last-revealed' : ''}`;
         const sym = SUIT_SYMBOL[card.suit] || '';
         const isRed = ['hearts','diamonds'].includes(card.suit);
         cardEl.innerHTML = `
@@ -391,6 +399,34 @@ export function mount(root, api) {
       wrap.appendChild(label);
       area.appendChild(wrap);
     });
+  }
+
+  // La barre du bas réserve sa hauteur : rien ne reste caché dessous, et les
+  // bandeaux et bulles se placent au-dessus (--dock-h).
+  function syncDock() {
+    const dock = $('action-dock');
+    if (!dock) return;
+    const empty = $('action-sips').classList.contains('hidden') && $('action-card').classList.contains('hidden');
+    dock.classList.toggle('hidden', empty);
+    const h = empty ? 0 : dock.offsetHeight;
+    document.documentElement.style.setProperty('--dock-h', `${h}px`);
+    dock.parentElement.style.paddingBottom = h ? `${h + 16}px` : '';
+  }
+
+  // À chaque nouvelle carte, s'assurer qu'elle n'est pas cachée sous la barre.
+  let _shownCard;
+  function showActiveCard() {
+    const key = game.lastRevealedCardId || 'start';
+    if (key === _shownCard) return;
+    const card = $('pyramid-area')?.querySelector(key === 'start' ? '.py-card.next-card' : '.py-card.last-revealed');
+    if (!card) return;
+    _shownCard = key;
+    const dockH = $('action-dock').offsetHeight || 0;
+    const over  = card.getBoundingClientRect().bottom - (window.innerHeight - dockH - 12);
+    if (over <= 0) return;
+    let box = card.parentElement;
+    while (box && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+    (box || window).scrollBy({ top: over, behavior: 'smooth' });
   }
 
   function renderActionSections() {
@@ -429,6 +465,16 @@ export function mount(root, api) {
           ${t('pyr.accusesYou', { name: `<strong>${accuser}</strong>` })}<br>
           <span class="text-sm text-muted">${t('pyr.clickToProve')}</span>
         </div>`;
+      // Ses cartes sont ici, sous le pouce : inutile d'aller les chercher plus bas.
+      const hand = document.createElement('div');
+      hand.className = 'player-hand';
+      (me.cards || []).forEach((card) => {
+        const el = document.createElement('div');
+        el.className = 'ph-card-back clickable';
+        el.onclick = () => handleProofCard(card);
+        hand.appendChild(el);
+      });
+      secSips.appendChild(hand);
       secSips.classList.remove('hidden');
     }
 
@@ -456,6 +502,12 @@ export function mount(root, api) {
           </div>`;
         secCard.classList.remove('hidden');
       }
+    } else if (!lastCardId) {
+      secCard.innerHTML = game.hostId === playerId
+        ? `<div class="action-prompt">${t('pyr.hostStart')}</div>
+           <button class="action-btn host-flip" onclick="__pyr_hostFlip()">🔺 ${t('pyr.flipNext')}</button>`
+        : `<div class="action-prompt text-muted">${t('pyr.waitHostStart')}</div>`;
+      secCard.classList.remove('hidden');
     } else if (game.hostId === playerId && canHostForce()) {
       secCard.innerHTML = `
         <div class="action-prompt text-muted">${t('pyr.everyonePlayed')}</div>
@@ -1109,6 +1161,7 @@ export function mount(root, api) {
     document.removeEventListener('dblclick', _dblHandler);
     clearInterval(timerInterval);
     clearInterval(liarTicker);
+    document.documentElement.style.removeProperty('--dock-h');
     clearInterval(proofCountdown);
     clearTimeout(proofTimer);
     clearTimeout(sipsBannerTimer);

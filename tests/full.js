@@ -5,7 +5,7 @@ const L=require('./lib');const {sleep,admin,click}=L;
  while(Date.now()-t0<280000){g=await admin(`games/${G.gameId}`);if(!g||g.phase==='end')break;
    const n=mode==='oral'?g.oralIndex:g.nextCardIndex;if(n!==undefined&&n!==last){last=n;flips++;}
    for(const p of G.P){
-     for(const s of ['.modal-overlay.show #mem-confirm-btn:not([disabled])','.modal-overlay.show .target-btn','.modal-overlay.show .mem-val-btn','#reopen-give','.pred-btn','#btn-ready:not([disabled])','.ph-card-back.clickable','#action-sips .action-btn','#action-card .action-btn.give, #action-card .action-btn.pass','.mem-card-back','#mem-btn-done:not([disabled])',mode==='oral'?'#btn-flip':'.py-card.next-card']){
+     for(const s of ['.modal-overlay.show #mem-confirm-btn:not([disabled])','.modal-overlay.show .target-btn','.modal-overlay.show .mem-val-btn','#reopen-give','.pred-btn','#btn-ready:not([disabled])','.ph-card-back.clickable','#action-sips .action-btn','#action-card .action-btn.give, #action-card .action-btn.pass','.mem-card-back','#mem-btn-done:not([disabled])',mode==='oral'?'#btn-flip':'#action-card .host-flip','.py-card.next-card']){
        if(s==='.py-card.next-card'&&g.lastRevealedCardId&&Object.values(g.players).some(x=>x.actedOnCard!==g.lastRevealedCardId||x.sipsQueue||x.isAccused))continue;
        if(s==='#btn-flip'&&Math.random()<0.5)continue;
        if(await p.isVisible(s).catch(()=>false)){if(await pick(p,s)){if(s==='#action-sips .action-btn')liars++;await sleep(120);break;}}

@@ -11,6 +11,58 @@
         ".read": "auth != null",
         ".write": "auth != null"
       }
+    },
+    "loupGames": {
+      "$gameId": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "loupCodes": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "loupSecret": {
+      "$gameId": {
+        ".write": "auth != null && auth.uid === root.child('loupGames').child($gameId).child('hostId').val()",
+        "setup": {
+          ".read": "auth != null && auth.uid === root.child('loupGames').child($gameId).child('hostId').val()"
+        },
+        "private": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid"
+          }
+        }
+      }
+    },
+    "friendCodes": {
+      ".read": "auth != null",
+      "$code": {
+        ".write": "auth != null && newData.val() === auth.uid && !data.exists()"
+      }
+    },
+    "userMeta": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth.uid === $uid"
+      }
+    },
+    "friends": {
+      "$uid": {
+        ".read": "auth.uid === $uid",
+        "$fid": {
+          ".write": "auth.uid === $uid || auth.uid === $fid"
+        }
+      }
+    },
+    "activeGames": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth.uid === $uid"
+      }
     }
   }
 }
+

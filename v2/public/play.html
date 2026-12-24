@@ -118,7 +118,7 @@
     .target-btn:active { border-color:var(--red); }
 
     /* ── Bandeau gorgées + notif (partagés distribution/pyramide) ── */
-    .sips-banner { position:fixed; bottom:calc(74px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%) translateY(calc(100% + 40px)); opacity:0; visibility:hidden; background:var(--bg-card); border:1px solid var(--border-strong); border-radius:14px; padding:11px 14px; display:flex; align-items:center; gap:11px; z-index:150; pointer-events:none; box-shadow:0 10px 30px rgba(0,0,0,.5); width:max-content; max-width:92vw; transition:transform .38s cubic-bezier(.34,1.56,.64,1), opacity .26s ease, visibility .26s; }
+    .sips-banner { position:fixed; bottom:calc(max(74px, var(--dock-h, 0px) + 10px) + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%) translateY(calc(100% + 40px)); opacity:0; visibility:hidden; background:var(--bg-card); border:1px solid var(--border-strong); border-radius:14px; padding:11px 14px; display:flex; align-items:center; gap:11px; z-index:150; pointer-events:none; box-shadow:0 10px 30px rgba(0,0,0,.5); width:max-content; max-width:92vw; transition:transform .38s cubic-bezier(.34,1.56,.64,1), opacity .26s ease, visibility .26s; }
     .sips-banner.show { transform:translateX(-50%) translateY(0); opacity:1; visibility:visible; }
     .sips-banner.me-give  { border-color:var(--orange); }
     .sips-banner.me-drink { border-color:var(--red); }
@@ -339,6 +339,33 @@
     let current = null;        // { name, ctrl }
     let _mountSeq = 0;
     let _latestGame = null;
+
+    // ── Bouton retour du téléphone : demander avant de quitter la partie ──
+    // L'entrée d'historique est posée sur un appui : sans geste de
+    // l'utilisateur, Android l'ignore et le retour quitte quand même.
+    const armBack = () => { if (!history.state?.gitaGuard) history.pushState({ gitaGuard: 1 }, ''); };
+    ['pointerup', 'touchend'].forEach((e) => addEventListener(e, armBack, true));
+    function askLeave() {
+      let box = document.getElementById('leave-ask');
+      if (!box) {
+        const tr = (k) => window.t(k);
+        box = document.createElement('div');
+        box.id = 'leave-ask';
+        box.innerHTML = `<div class="card flex-col gap-12"><h3>${tr('back.title')}</h3>
+          <p class="text-sm text-muted">${tr('back.text')}</p>
+          <button class="btn btn-primary" id="leave-no">${tr('back.stay')}</button>
+          <button class="btn btn-secondary" id="leave-yes">${tr('back.leave')}</button></div>`;
+        document.body.appendChild(box);
+        box.querySelector('#leave-no').onclick = () => { box.hidden = true; armBack(); };
+        box.querySelector('#leave-yes').onclick = () => api.tx.leave();
+      }
+      box.hidden = false;
+    }
+    addEventListener('popstate', () => {
+      if (history.state?.gitaGuard) return;
+      if (_latestGame?.phase === 'end') location.replace('/');
+      else askLeave();
+    });
 
     async function mountPhase(name) {
       if (current && current.name === name) return;

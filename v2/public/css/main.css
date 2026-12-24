@@ -695,3 +695,20 @@ a:focus-visible {
 /* ── Carte suivante en attente d'une réponse (Menteur) ── */
 .liar-wait { background: var(--orange-light); border: 1px solid var(--orange); border-radius: var(--radius);
   padding: 12px 14px; font-weight: 700; font-size: .9rem; text-align: center; }
+
+/* ── Boutons de la pyramide : toujours à l'écran, sous le pouce ── */
+.action-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 140; max-height: 46vh; max-height: 46dvh;
+  overflow-y: auto; display: flex; flex-direction: column; gap: 8px; background: var(--bg);
+  border-top: 1px solid var(--border-strong); box-shadow: 0 -8px 24px rgba(0,0,0,.35);
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
+.action-dock.hidden { display: none; }
+.action-dock .action-section { flex-shrink: 0; padding: 10px 12px; gap: 8px; }
+.action-dock .player-hand { justify-content: center; }
+.toast { bottom: calc(var(--dock-h, 0px) + 16px + env(safe-area-inset-bottom)); }
+#stall-bar { bottom: calc(var(--dock-h, 0px) + 10px + env(safe-area-inset-bottom)); }
+
+#leave-ask { position: fixed; inset: 0; z-index: 4000; background: rgba(0,0,0,.7); display: flex;
+  align-items: center; justify-content: center; padding: 24px; }
+#leave-ask[hidden] { display: none; }
+#leave-ask .card { width: 100%; max-width: 340px; }
+.action-dock .action-btn.host-flip { background: var(--orange); color: #1a1a1a; font-weight: 800; padding: 12px; }

@@ -1,4 +1,4 @@
-const CACHE = 'gitanerie-v143';
+const CACHE = 'gitanerie-v144';
 
 // Assets à pré-cacher à l'installation
 const PRECACHE = [

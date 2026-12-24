@@ -122,7 +122,7 @@
             (function(){try{
               var pc={};try{pc=JSON.parse(localStorage.getItem('profileCache'))||{};}catch(e){}
               var ni=document.getElementById('input-name');
-              var nm=pc.displayName||localStorage.getItem('guestName')||'';
+              var nm=pc.displayName||localStorage.getItem('guestName')||'';if(nm==='Invité')nm='';
               if(ni&&nm&&!ni.value)ni.value=nm;
               var av=localStorage.getItem('lastProfileAvatar')||localStorage.getItem('guestAvatar')||'';
               if(av&&av.indexOf('data:')===0){var d=document.getElementById('avatar-display');if(d)d.innerHTML='<img src="'+av+'">';}
@@ -267,7 +267,9 @@
 
     // --- Pré-remplir le nom ---
     const nameInput = document.getElementById('input-name');
-    if (!nameInput.value) nameInput.value = getGuestName();
+    // « Invité » pour tout le monde donnait des joueurs impossibles à distinguer.
+    if (!nameInput.value || nameInput.value === 'Invité') nameInput.value = knownName() || suggestName();
+    if (!knownName()) nameInput.addEventListener('focus', () => nameInput.select(), { once: true });
 
     // --- Pré-remplir si connecté ---
     onAuthStateChanged(auth, async (user) => {
@@ -476,7 +478,8 @@
     function knownName() {
       try {
         const pc = JSON.parse(localStorage.getItem('profileCache')) || {};
-        return (pc.displayName || localStorage.getItem('guestName') || '').trim();
+        const name = (pc.displayName || localStorage.getItem('guestName') || '').trim();
+        return name === 'Invité' ? '' : name;
       } catch (e) { return ''; }
     }
 
