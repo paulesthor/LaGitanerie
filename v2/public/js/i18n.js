@@ -118,9 +118,10 @@
       'how.classic.end': "À la fin : retrouve la valeur de tes 4 cartes. 3 gorgées par erreur.",
       'pyr.waitEveryone': "Attends que tout le monde ait joué (ou la fin du chrono)",
       'pyr.alreadyAccused': "Ce joueur est déjà accusé : attends sa réponse",
-      'pyr.waitLiar': "⏳ {name} doit répondre au « Menteur ! » · carte suivante dans {s} s au plus",
-      'pyr.waitSips': "⏳ {name} doit choisir : boire ou « Menteur ! » · carte suivante dans {s} s au plus",
+      'pyr.waitLiar': "⏳ {name} doit répondre au « Menteur ! » · l'hôte pourra passer dans {s} s",
+      'pyr.waitSips': "⏳ {name} doit choisir : boire ou « Menteur ! » · l'hôte pourra passer dans {s} s",
       'pyr.waitShort': "⏳ Attends la réponse de {name}",
+      'pyr.tooLong': "Trop long ? Tu peux retourner la carte suivante.",
       'pyr.hostStart': "Tu es l'hôte : retourne la première carte quand tout le monde est prêt.",
       'pyr.waitHostStart': "L'hôte va retourner la première carte…",
       'back.title': "Quitter la partie ?",
@@ -272,7 +273,7 @@
       'rules.mult': 'Multiplicateur de gorgées',
       'rules.multDesc': 'Multiplie toutes les gorgées de la pyramide',
       'rules.timer': 'Timer par carte',
-      'rules.timerDesc': "Délai avant que l'hôte puisse forcer le tour",
+      'rules.timerDesc': "Après ce délai, l'hôte peut retourner la carte suivante",
 
 
       // ── Mémorisation ──
@@ -674,9 +675,10 @@
       'how.classic.end': "At the end: recall the value of your 4 cards. 3 sips per mistake.",
       'pyr.waitEveryone': "Wait until everyone has played (or the timer ends)",
       'pyr.alreadyAccused': "This player is already accused: wait for their answer",
-      'pyr.waitLiar': "⏳ {name} must answer “Liar!” · next card in {s}s at most",
-      'pyr.waitSips': "⏳ {name} must choose: drink or “Liar!” · next card in {s}s at most",
+      'pyr.waitLiar': "⏳ {name} must answer “Liar!” · the host can move on in {s}s",
+      'pyr.waitSips': "⏳ {name} must choose: drink or “Liar!” · the host can move on in {s}s",
       'pyr.waitShort': "⏳ Waiting for {name}'s answer",
+      'pyr.tooLong': "Taking too long? You can flip the next card.",
       'pyr.hostStart': "You're the host: flip the first card when everyone is ready.",
       'pyr.waitHostStart': "The host is about to flip the first card…",
       'back.title': "Leave the game?",
@@ -823,7 +825,7 @@
       'rules.mult': 'Sips multiplier',
       'rules.multDesc': 'Multiplies every sip in the pyramid',
       'rules.timer': 'Timer per card',
-      'rules.timerDesc': 'Delay before the host can force the turn',
+      'rules.timerDesc': "After this delay, the host can flip the next card",
 
 
       'mem.startsIn': 'The pyramid starts in\u00a0:',
@@ -1325,9 +1327,10 @@
       'how.classic.end': "Alla fine: ritrova il valore delle tue 4 carte. 3 sorsi per errore.",
       'pyr.waitEveryone': "Aspetta che tutti abbiano giocato (o la fine del timer)",
       'pyr.alreadyAccused': "Questo giocatore è già accusato: aspetta la sua risposta",
-      'pyr.waitLiar': "⏳ {name} deve rispondere a « Bugiardo! » · prossima carta tra {s} s al massimo",
-      'pyr.waitSips': "⏳ {name} deve scegliere: bere o « Bugiardo! » · prossima carta tra {s} s al massimo",
+      'pyr.waitLiar': "⏳ {name} deve rispondere a « Bugiardo! » · l'host potrà andare avanti tra {s} s",
+      'pyr.waitSips': "⏳ {name} deve scegliere: bere o « Bugiardo! » · l'host potrà andare avanti tra {s} s",
       'pyr.waitShort': "⏳ Aspetta la risposta di {name}",
+      'pyr.tooLong': "Ci vuole troppo? Puoi girare la carta successiva.",
       'pyr.hostStart': "Sei l'host: gira la prima carta quando tutti sono pronti.",
       'pyr.waitHostStart': "L'host sta per girare la prima carta…",
       'back.title': "Uscire dalla partita?",
@@ -1474,7 +1477,7 @@
       'rules.mult': 'Moltiplicatore di sorsi',
       'rules.multDesc': 'Moltiplica tutti i sorsi della piramide',
       'rules.timer': 'Timer per carta',
-      'rules.timerDesc': "Ritardo prima che l'host possa forzare il turno",
+      'rules.timerDesc': "Passato questo tempo, l'host può girare la carta successiva",
 
 
       'mem.startsIn': 'La piramide inizia tra\u00a0:',
@@ -1976,9 +1979,10 @@
       'how.classic.end': "Al final: recuerda el valor de tus 4 cartas. 3 tragos por error.",
       'pyr.waitEveryone': "Espera a que todos hayan jugado (o al final del tiempo)",
       'pyr.alreadyAccused': "Este jugador ya está acusado: espera su respuesta",
-      'pyr.waitLiar': "⏳ {name} debe responder a « ¡Mentiroso! » · siguiente carta en {s} s como máximo",
-      'pyr.waitSips': "⏳ {name} debe elegir: beber o « ¡Mentiroso! » · siguiente carta en {s} s como máximo",
+      'pyr.waitLiar': "⏳ {name} debe responder a « ¡Mentiroso! » · el anfitrión podrá seguir en {s} s",
+      'pyr.waitSips': "⏳ {name} debe elegir: beber o « ¡Mentiroso! » · el anfitrión podrá seguir en {s} s",
       'pyr.waitShort': "⏳ Espera la respuesta de {name}",
+      'pyr.tooLong': "¿Tarda demasiado? Puedes girar la siguiente carta.",
       'pyr.hostStart': "Eres el anfitrión: da la vuelta a la primera carta cuando todos estén listos.",
       'pyr.waitHostStart': "El anfitrión va a dar la vuelta a la primera carta…",
       'back.title': "¿Salir de la partida?",
@@ -2125,7 +2129,7 @@
       'rules.mult': 'Multiplicador de tragos',
       'rules.multDesc': 'Multiplica todos los tragos de la piramide',
       'rules.timer': 'Temporizador por carta',
-      'rules.timerDesc': 'Retraso antes de que el anfitrion pueda forzar el turno',
+      'rules.timerDesc': "Pasado este tiempo, el anfitrión puede girar la siguiente carta",
 
 
       'mem.startsIn': 'La piramide empieza en\u00a0:',

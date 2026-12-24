@@ -51,7 +51,7 @@ const S={
   const cards=await G.h.$$eval('.py-card',els=>els.filter(e=>e.onclick).length);await close(G);return [n===1&&cards<=1,`l'hôte martèle : 1 seule carte (index ${n}), 1 seule carte cliquable`];},
  async menteur_apres_nouvelle_carte(){const G=await toPyramid('classic',['Ana','Bob','Cyd']);await rig(G);await flip(G);let g=await get(G);
   const [r,c]=g.lastRevealedCardId.split('-');const v1=g.pyramid[r][c].value;
-  await give(G,'Bob','Cyd');await put(G,'turnStartedAt',1);await sleep(63000);if((await get(G)).nextCardIndex!==2)throw new Error('pas retournée');
+  await give(G,'Bob','Cyd');await put(G,'turnStartedAt',1);await sleep(63000);await G.h.click('.py-card.next-card',{force:true});await sleep(900);if((await get(G)).nextCardIndex!==2)throw new Error('pas retournée');
   await P(G,'Cyd').click('.action-btn.liar');await sleep(900);g=await get(G);const bob=Object.values(g.players).find(p=>p.name==='Bob');
   await close(G);return [bob.accusedOfCard===v1,`« Menteur » après changement de carte : vérifie la carte d'origine (${v1}), obtenu ${bob.accusedOfCard}`];},
  async carte_bloquee_pendant_menteur(){const G=await toPyramid('classic',['Ana','Bob','Cyd']);await rig(G);await flip(G);
@@ -63,8 +63,13 @@ const S={
   let c=(await get(G)).nextCardIndex;if(c===1)c=await tap();await close(G);
   return [a===1&&b===1&&c===2&&vis&&gone,`bloquée pendant la réponse puis l'accusation (${a},${b}), libérée après (${c}) — « ${msg} »`];},
  async une_minute_maximum(){const G=await toPyramid('classic',['Ana','Bob','Cyd']);await rig(G);await flip(G);
-  await give(G,'Bob','Cyd');await put(G,'turnStartedAt',1);await sleep(50000);const a=(await get(G)).nextCardIndex;await sleep(14000);const b=(await get(G)).nextCardIndex;await close(G);
-  return [a===1&&b===2,`sans réponse : toujours bloquée à 50 s (${a}), la partie repart après 60 s (${b})`];},
+  await give(G,'Bob','Cyd');await put(G,'turnStartedAt',1);const tap=async()=>{await G.h.click('.py-card.next-card',{force:true});await sleep(900);return (await get(G)).nextCardIndex;};
+  await sleep(45000);const a=await tap();await sleep(19000);const b=(await get(G)).nextCardIndex;const c=await tap();await close(G);
+  return [a===1&&b===1&&c===2,`sans réponse : bloquée à 45 s (${a}), rien ne part seul après 60 s (${b}), l'hôte peut alors retourner (${c})`];},
+ async chrono_fini_sans_retournement(){const G=await toPyramid('classic',['Ana','Bob','Cyd']);await rig(G);await flip(G);
+  await act(P(G,'Bob'),'.action-btn.pass');await put(G,'turnStartedAt',Date.now()-57000);await sleep(9000);const a=(await get(G)).nextCardIndex;
+  const msg=await G.h.textContent('#action-card'),btn=await G.h.isVisible('#action-card .host-flip');await G.h.click('#action-card .host-flip');await sleep(900);const b=(await get(G)).nextCardIndex;await close(G);
+  return [a===1&&btn&&b===2,`chrono fini, des joueurs n'ont pas joué : pas de retournement seul (${a}), bouton hôte affiché (${btn}), puis ${b}`];},
  async deux_accusateurs(){const G=await toPyramid('classic',['Ana','Bob','Cyd']);await rig(G);await flip(G);
   await give(G,'Bob','Cyd');await act(P(G,'Ana'),'.action-btn.pass');
   await give(G,'Ana','Cyd').catch(()=>{});let g=await get(G);const ids={};G.P.forEach(p=>ids[p.name]=p.pid);

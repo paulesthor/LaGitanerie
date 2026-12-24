@@ -257,7 +257,7 @@
     const playerRef = ref(db, `games/${gameId}/players/${playerId}`);
 
     // État des règles (hôte)
-    let rules = { rows: 5, showPhase1: true, showProof: true, sipsMultiplier: 1, timerDuration: 30 };
+    let rules = { rows: 5, showPhase1: true, showProof: true, sipsMultiplier: 1, timerDuration: 60 };
 
     update(playerRef, { online: true });
 

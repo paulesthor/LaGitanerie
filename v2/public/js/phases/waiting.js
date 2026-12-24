@@ -81,11 +81,11 @@ const VIEW = `
               </div>
             </div>
             <div class="rule-row" id="row-timer">
-              <div class="rule-info"><div class="rule-name" data-i18n="rules.timer">Timer par carte</div><div class="rule-desc" data-i18n="rules.timerDesc">Délai avant que l'hôte puisse forcer le tour</div></div>
+              <div class="rule-info"><div class="rule-name" data-i18n="rules.timer">Timer par carte</div><div class="rule-desc" data-i18n="rules.timerDesc">Après ce délai, l'hôte peut retourner la carte suivante</div></div>
               <div class="segmented" data-seg="timer">
-                <button class="seg-btn" data-val="20">20s</button>
-                <button class="seg-btn active" data-val="30">30s</button>
                 <button class="seg-btn" data-val="45">45s</button>
+                <button class="seg-btn active" data-val="60">60s</button>
+                <button class="seg-btn" data-val="90">90s</button>
               </div>
             </div>
           </div>
@@ -116,7 +116,7 @@ export function mount(root, api) {
   const gameRef   = ref(db, `games/${gameId}`);
   const playerRef = ref(db, `games/${gameId}/players/${playerId}`);
 
-  let rules = { rows: 5, showPhase1: true, showProof: true, sipsMultiplier: 1, timerDuration: 30, oralInterval: 12, cardStyle: 'classic' };
+  let rules = { rows: 5, showPhase1: true, showProof: true, sipsMultiplier: 1, timerDuration: 60, oralInterval: 12, cardStyle: 'classic' };
   let isReady = false;
   let _modeApplied = false;
 

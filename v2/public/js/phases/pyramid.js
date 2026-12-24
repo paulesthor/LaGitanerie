@@ -416,13 +416,17 @@ export function mount(root, api) {
   // À chaque nouvelle carte, s'assurer qu'elle n'est pas cachée sous la barre.
   let _shownCard;
   function showActiveCard() {
-    const key = game.lastRevealedCardId || 'start';
-    if (key === _shownCard) return;
-    const card = $('pyramid-area')?.querySelector(key === 'start' ? '.py-card.next-card' : '.py-card.last-revealed');
-    if (!card) return;
-    _shownCard = key;
+    // La barre peut aussi grandir (bouton de l'hôte à la fin du chrono) : on
+    // revérifie quand sa hauteur change.
     const dockH = $('action-dock').offsetHeight || 0;
-    const over  = card.getBoundingClientRect().bottom - (window.innerHeight - dockH - 12);
+    const key = `${game.lastRevealedCardId || 'start'}:${dockH}`;
+    if (key === _shownCard) return;
+    const cards = [...($('pyramid-area')?.querySelectorAll('.py-card.next-card, .py-card.last-revealed') || [])];
+    if (!cards.length) return;
+    _shownCard = key;
+    const card   = cards[0];
+    const bottom = Math.max(...cards.map((c) => c.getBoundingClientRect().bottom));
+    const over   = bottom - (window.innerHeight - dockH - 12);
     if (over <= 0) return;
     let box = card.parentElement;
     while (box && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
@@ -510,7 +514,7 @@ export function mount(root, api) {
       secCard.classList.remove('hidden');
     } else if (game.hostId === playerId && canHostForce()) {
       secCard.innerHTML = `
-        <div class="action-prompt text-muted">${t('pyr.everyonePlayed')}</div>
+        <div class="action-prompt text-muted">${t(allPlayersActed(lastCardId) ? 'pyr.everyonePlayed' : 'pyr.tooLong')}</div>
         <button class="action-btn host-flip" style="grid-column:span 2" onclick="__pyr_hostFlip()">🔺 ${t('pyr.flipNext')}</button>`;
       secCard.classList.remove('hidden');
     }
@@ -594,22 +598,23 @@ export function mount(root, api) {
       _timerTurnStart = null;
       return;
     }
-    if (_timerTurnStart === game.turnStartedAt && timerInterval) return;
+    // Un seul chrono par carte : arrivé à zéro il ne repart pas, sinon l'écran
+    // se redessinait en boucle et avalait les appuis.
+    if (_timerTurnStart === game.turnStartedAt) return;
     clearInterval(timerInterval);
     _timerTurnStart = game.turnStartedAt;
-    const duration  = (game.rules?.timerDuration || 30) * 1000;
+    const duration  = (game.rules?.timerDuration || 60) * 1000;
     timerWrap.classList.remove('hidden');
     const bar = () => {
       const pct = Math.max(0, (duration - (Date.now() - game.turnStartedAt)) / duration * 100);
       timerBar.style.width = pct + '%';
       timerBar.className   = `timer-bar-fill ${pct < 25 ? 'urgent' : ''}`;
       if (pct === 0) {
-        // Tant que quelqu'un doit répondre, on patiente sans arrêter la
-        // surveillance : le retournement part dès que la voie est libre.
-        if (game.hostId === playerId && pendingAnswers().length) return;
+        // La carte ne se retourne JAMAIS seule à la fin du chrono : quelqu'un
+        // peut être en train de jouer. L'hôte obtient juste le droit de le faire.
         clearInterval(timerInterval);
         timerInterval = null;
-        if (game.hostId === playerId) flipNextCard();
+        scheduleRender();
       }
     };
     timerInterval = setInterval(bar, 200);
@@ -687,7 +692,7 @@ export function mount(root, api) {
     const lastCardId = game.lastRevealedCardId;
     if (!lastCardId) return true;
     if (allPlayersActed(lastCardId)) return true;
-    const duration = (game.rules?.timerDuration || 30) * 1000;
+    const duration = (game.rules?.timerDuration || 60) * 1000;
     return game.turnStartedAt && (Date.now() - game.turnStartedAt >= duration);
   }
 
