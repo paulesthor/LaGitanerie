@@ -413,12 +413,12 @@
         <div id="xp-section" class="flex-col gap-6 hidden">
           <div class="flex justify-between text-sm text-muted">
             <span><span data-i18n="profile.xp">XP :</span> <strong id="xp-val">0</strong></span>
-            <span><strong id="xp-progress">0/100</strong> <span data-i18n="profile.forLevel">pour Niv.</span> <span id="xp-next-level">2</span></span>
+            <span><strong id="xp-progress">0/100</strong> <span data-i18n="profile.forLevel">pour Niv.</span> <span id="xp-next-level">1</span></span>
           </div>
           <div class="xp-bar-wrap" style="height:8px">
             <div class="xp-bar-fill" id="xp-fill" style="width:0%"></div>
           </div>
-          <p class="text-sm text-muted" style="font-style:italic;font-size:.72rem" data-i18n="profile.xpRule">+10 XP par partie jouée · +1 XP par gorgée donnée · −1 XP par gorgée bue</p>
+          <p class="text-sm text-muted" style="font-style:italic;font-size:.72rem" data-i18n="profile.xpRule">10 XP au moins par partie · en Classique, +1 par gorgée donnée de plus que bue · +5 sans nouveau badge ni titre</p>
         </div>
       </div>
 
@@ -643,7 +643,7 @@
     import { BADGES, BORDERS, TITLES, availableBorders, checkPseudoTitles, rewardName, rewardDesc, borderName } from '/js/game/badges.js';
     import { compressAvatar, isPhotoAvatar, avatarHTML } from '/js/game/avatar.js';
 
-    const APP_BUILD = 'v142';
+    const APP_BUILD = 'v143';
     document.getElementById('app-build').textContent = APP_BUILD;
 
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
@@ -668,8 +668,21 @@
       if (!bar) return;
       const KEY = 'gita_min_vh';
       const MARGIN = 14;                     // marge sous la barre
+      // Ce contournement ne vaut QUE pour l'app iOS ajoutée à l'écran d'accueil.
+      // Ailleurs, la plus petite hauteur mémorisée (clavier, écran partagé,
+      // barre du navigateur) laissait la barre au milieu de l'écran.
+      const iosApp = window.navigator.standalone === true;
 
       function place() {
+        if (!iosApp) {
+          try { localStorage.removeItem(KEY); } catch (e) {}
+          bar.style.top = 'auto';
+          bar.style.bottom = `calc(${MARGIN}px + env(safe-area-inset-bottom))`;
+          document.documentElement.style.setProperty('--tabbar-space',
+            `calc(${(bar.offsetHeight || 62) + MARGIN * 3}px + env(safe-area-inset-bottom))`);
+          bar.classList.add('ready');
+          return;
+        }
         const isPortrait = window.innerHeight >= window.innerWidth;
         if (!isPortrait) {                   // paysage : ancrage simple
           bar.style.top = 'auto';
@@ -1268,7 +1281,7 @@
       document.getElementById('level-num').textContent    = level;
       document.getElementById('xp-val').textContent       = xp;
       document.getElementById('xp-progress').textContent   = `${xp % 100}/100`;
-      document.getElementById('xp-next-level').textContent = level + 2;
+      document.getElementById('xp-next-level').textContent = level + 1;
       document.getElementById('xp-fill').style.width      = (xp % 100) + '%';
       setAvatar(avatar);
       try { localStorage.setItem('lastProfileAvatar', avatar); } catch (e) {}
