@@ -174,14 +174,6 @@ button, a, label, select, summary, [role="button"], .btn {
   display: flex; align-items: center; justify-content: center;
 }
 
-/* Section avec accent orange sur la gauche — pas de bordure complète */
-.section {
-  border-left: 3px solid var(--orange);
-  padding: 14px 14px 14px 16px;
-  background: var(--bg-card);
-  border-radius: 0 var(--radius) var(--radius) 0;
-}
-
 /* Section simple sans fond */
 .flat-section {
   padding: 4px 0;
@@ -331,7 +323,7 @@ p  { font-size: 0.9rem; line-height: 1.55; color: var(--text-muted); }
   left: 50%;
   transform: translateX(-50%) translateY(80px);
   background: #1e2d3d;
-  border-left: 3px solid var(--orange);
+  border: 1px solid var(--orange);
   border-radius: var(--radius-sm);
   padding: 10px 18px;
   font-size: 0.85rem;

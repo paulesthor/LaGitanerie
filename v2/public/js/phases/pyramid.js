@@ -661,7 +661,9 @@ export function mount(root, api) {
   // la pyramide sans que personne ait eu le temps de jouer.
   function hostFlip() {
     const list = pendingAnswers();
-    if (list.length) { showToast(liarWaitText(list), 'info'); return; }
+    // Courte : le détail est déjà dans le bandeau, et une longue bulle
+    // recouvrait le bandeau des gorgées en bas de l'écran.
+    if (list.length) { showToast(t('pyr.waitShort', { name: list.map((a) => a.name).join(', ') }), 'info'); return; }
     if (!canHostForce()) { showToast(t('pyr.waitEveryone'), 'info'); return; }
     flipNextCard();
   }
